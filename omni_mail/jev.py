@@ -6,6 +6,7 @@ import os
 from pathlib import Path
 from tempfile import NamedTemporaryFile
 
+from .buckets import BUCKET_QUESTION, Classification
 from .profiles import D1_INSTRUCTIONS
 
 PROVIDERS = {
@@ -13,11 +14,16 @@ PROVIDERS = {
     "typesafe": ("TypeSafe", "https://api.typesafe.ai/v1/systemone", "jev-1.14.0", "TYPESAFE_API_KEY"),
 }
 BODY_LIMIT = 12000
+HEADER_LIMIT = 512
 CUTOFF = 0.5
 
 
 class JevError(Exception):
     """A provider error suitable to display without request or response details."""
+
+
+class JevRateLimit(JevError):
+    """The provider temporarily refused the request."""
 
 
 class Jev:
@@ -43,14 +49,15 @@ class Jev:
         state = (provider, PROVIDERS[provider][2], D1_INSTRUCTIONS, BODY_LIMIT, CUTOFF, "jev-mail-v1")
         return hashlib.sha256(json.dumps(state).encode()).hexdigest()
 
-    def classifier(self, provider):
-        return JevClassifier(provider, self.key(provider))
+    def classifier(self, provider, bucket_profile=None):
+        return JevClassifier(provider, self.key(provider), bucket_profile)
 
 
 class JevClassifier:
-    def __init__(self, provider, key):
+    def __init__(self, provider, key, bucket_profile=None):
         self.name, self.url, self.model, _ = PROVIDERS[provider]
         self.key = key
+        self.bucket_options = bucket_profile.options() if bucket_profile else None
         if not key:
             raise JevError(f"Connect a {self.name} API key in Jev settings.")
 
@@ -59,9 +66,13 @@ class JevClassifier:
 
         payload = {
             "model": self.model,
-            "state": {"sender": sender[:512], "subject": subject[:512], "body": body[:BODY_LIMIT]},
+            "state": {"sender": sender[:HEADER_LIMIT], "subject": subject[:HEADER_LIMIT], "body": body[:BODY_LIMIT]},
             "questions": {"needs_action": {"type": "noul", "instructions": D1_INSTRUCTIONS}},
         }
+        if self.bucket_options:
+            payload["questions"]["bucket"] = {
+                "type": "choice", "instructions": BUCKET_QUESTION, "criteria": self.bucket_options,
+            }
         try:
             response = requests.post(
                 self.url, headers={"Authorization": f"Bearer {self.key}"}, json=payload,
@@ -74,13 +85,18 @@ class JevClassifier:
         if response.status_code == 402:
             raise JevError(f"{self.name} needs credits to process with Jev.")
         if response.status_code == 429:
-            raise JevError(f"{self.name} rate limited Jev. Wait before trying the remaining mail.")
+            raise JevRateLimit(f"{self.name} rate limited Jev. Wait before trying the remaining mail.")
         if not 200 <= response.status_code < 300:
             raise JevError(f"Jev via {self.name} returned an error. Try processing again.")
         try:
-            score = response.json()["answers"]["needs_action"]["noul"]
+            answers = response.json()["answers"]
+            score = answers["needs_action"]["noul"]
             if type(score) not in (float, int) or not 0 <= score <= 1:
+                raise ValueError
+            bucket = answers["bucket"]["choice"] if self.bucket_options else None
+            if self.bucket_options and bucket not in self.bucket_options:
                 raise ValueError
         except (KeyError, TypeError, ValueError):
             raise JevError(f"Jev via {self.name} returned an invalid decision.") from None
-        return "yes" if score >= CUTOFF else "no"
+        decision = "yes" if score >= CUTOFF else "no"
+        return Classification(decision, bucket) if self.bucket_options else decision

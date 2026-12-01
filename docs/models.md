@@ -1,6 +1,6 @@
 # Decision models
 
-[Back to the Omni Mail walkthrough](../README.md)
+[Back to the Fluid Mail walkthrough](../README.md)
 
 ## Set up local inference
 
@@ -43,18 +43,21 @@ at the bottom left. Choose **OpenRouter** or **TypeSafe**, enter your provider
 API key and click **Save key**. Click **JEV** in the toolbar or select your
 saved provider in the decision model picker.
 
-The key is stored in the app's private data directory. Omni Mail saves decisions separately for each provider. Clicking **Process** with JEV selected sends each
-chosen message's sender and subject (up to 512 characters each) and up to
-12,000 characters of body text to that provider. Provider usage may incur charges. [OpenRouter Jev](https://openrouter.ai/typesafe/jev-1.14) · [TypeSafe setup](https://docs.typesafe.ai/introduction/quickstart)
+The key is stored in the app's private data directory. Fluid Mail saves
+decisions separately for each provider. Clicking **Process** with JEV selected
+sends each chosen message's sender and subject (up to 512 characters each)
+and up to 12,000 characters of body text to that provider. Provider usage may
+incur charges. [OpenRouter Jev](https://openrouter.ai/typesafe/jev-1.14) · [TypeSafe setup](https://docs.typesafe.ai/introduction/quickstart)
 
 ## How the decision works
 
-For each thread, Omni Mail uses the sender, subject, and normalized body
-of the newest received message still in the inbox. For Omni 600M and d1-2B,
-a DSPy `Predict` call supplies the instructions and Yes/No question.
-`dspy-wsp` runs the model on your Mac, and the profile's cutoff turns the Yes
-score into **Action** or **No Action**. Both stock profiles start at 0.50.
-JEV uses the d1-2B instruction and a 0.50 cutoff. The matched experiment
-used a shared instruction across all models.
-[Experiment setup](experiment.md#shared-prompt-comparison)
-[Classifier code](../omni_mail/classifier.py)
+For each thread, Fluid Mail uses the sender, subject, and normalized body
+of the newest received message still in the inbox. The model chooses a
+folder from the active profile and gives a separate Yes/No score for
+whether the recipient owes a reply or another step.
+
+For Omni 600M and d1-2B, a DSPy `Predict` call supplies both questions and
+`dspy-wsp` runs the model on your Mac. The local profile's cutoff controls
+what appears in **Needs Action**. Both stock profiles use 0.50. JEV asks
+both questions in one provider request and uses a 0.50 action cutoff.
+[Folder comparison](experiment.md#folder-and-action-comparison) · [Classifier code](../omni_mail/classifier.py)

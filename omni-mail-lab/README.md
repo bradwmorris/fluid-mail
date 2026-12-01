@@ -1,4 +1,4 @@
-# Omni Mail Lab
+# Fluid Mail Lab
 
 Use the same local classifier as the app to answer one question about each
 email. Does it require **Action**, or is it **No Action**? The notebooks show
@@ -19,7 +19,7 @@ WeightSpace searches, and a shared benchmark prompt across models. The
 
 Follow [app setup](../docs/install.md#build-the-app) to create the Python environment,
 then [download your model](../docs/models.md#set-up-local-inference). From the
-Omni Mail checkout, install and start Jupyter in that environment.
+Fluid Mail checkout, install and start Jupyter in that environment.
 [Jupyter Notebook installation](https://jupyter.org/install#jupyter-notebook)
 
 ```sh
@@ -141,7 +141,7 @@ codex login status
   with the profile. If the edit fails validation, the notebook keeps the
   best cutoff-only profile from the earlier steps.
 
-## 5. Load a profile in Omni Mail
+## 5. Load a profile in Fluid Mail
 
 The notebook prints the path to `profile.json`. Start with fictional mail
 to confirm the profile loads in the app. For Omni 600M, use:
@@ -167,8 +167,8 @@ for exported emails, labels, runs, and profiles. If you open a checked-in
 notebook against real mail, Jupyter can save displayed outputs back into that
 notebook. Use a private copy for personal experiments and inspect notebook
 outputs before sharing. Open that copy by starting Jupyter from your private
-folder with `/path/to/omni-mail/.venv/bin/jupyter notebook`. In the first cell,
-set `project = Path("/path/to/omni-mail")` to import the shared classifier.
+folder with `/path/to/fluid-mail/.venv/bin/jupyter notebook`. In the first cell,
+set `project = Path("/path/to/fluid-mail")` to import the shared classifier.
 
 The public lab contains the reusable notebooks and fictional fixtures.
 Most new files inside the lab folder are ignored by Git. Keep your data

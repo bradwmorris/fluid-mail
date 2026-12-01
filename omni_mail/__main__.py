@@ -1,4 +1,4 @@
-"""Launch Omni Mail on the local Mac."""
+"""Launch Fluid Mail on the local Mac."""
 
 import argparse
 import csv
@@ -11,6 +11,7 @@ from threading import Lock
 from urllib.parse import unquote, urlsplit
 
 from . import gmail
+from .buckets import DEFAULT_BUCKETS, load_bucket_profile
 from .inbox import CombinedInbox, Inbox
 from .jev import Jev, PROVIDERS
 from .profiles import STOCK, load_profile
@@ -20,7 +21,8 @@ DEFAULT_DATA = Path.home() / "Library" / "Application Support" / "Omni Mail"
 
 
 class InboxService:
-    def __init__(self, inbox, mailboxes, model=None, profiles=None, worker=None, model_available=None, jev=None):
+    def __init__(self, inbox, mailboxes, model=None, profiles=None, worker=None, model_available=None,
+                 jev=None, bucket_profile=None):
         self.inbox = inbox
         self.mailboxes = mailboxes
         self.model = model
@@ -28,6 +30,7 @@ class InboxService:
         self.worker = worker
         self.model_available = model_available
         self.jev = jev
+        self.bucket_profile = bucket_profile
         self.lock = Lock()
 
     def snapshot(self):
@@ -92,7 +95,9 @@ class InboxService:
             if self.jev and key.startswith("jev-") and provider in PROVIDERS:
                 if not self.jev.key(provider):
                     return {"error": "Connect an API key for this Jev provider."}, 422
-                return self._activate(key, self.jev.version(provider), lambda: self.jev.classifier(provider))
+                return self._activate(
+                    key, self.jev.version(provider), lambda: self.jev.classifier(provider, self.bucket_profile),
+                )
             if not self.profiles or key not in self.profiles:
                 return {"error": "Unknown model."}, 404
             profile = self.profiles[key]
@@ -114,7 +119,9 @@ class InboxService:
                 return {"error": "Couldn’t save the key in the local application directory."}, 500
             model = "jev-" + provider
             if self.model == model:
-                return self._activate(model, self.jev.version(provider), lambda: self.jev.classifier(provider))
+                return self._activate(
+                    model, self.jev.version(provider), lambda: self.jev.classifier(provider, self.bucket_profile),
+                )
             return self.snapshot(), 200
 
 
@@ -143,7 +150,7 @@ def server_handler(service):
 
         def do_GET(self):
             if not self.local_request():
-                return self.response({"error": "Omni Mail is local only."}, 403)
+                return self.response({"error": "Fluid Mail is local only."}, 403)
             route = urlsplit(self.path).path
             if route == "/api/inbox":
                 return self.response(service.overview())
@@ -162,7 +169,7 @@ def server_handler(service):
 
         def do_POST(self):
             if not self.local_request() or self.headers.get("Origin") != "http://" + self.headers["Host"]:
-                return self.response({"error": "Omni Mail is local only."}, 403)
+                return self.response({"error": "Fluid Mail is local only."}, 403)
             if self.path in {"/api/sync", "/api/refresh"}:
                 return self.response(service.refresh(), 202)
             if self.path == "/api/process":
@@ -206,6 +213,9 @@ def main():
     app.add_argument("--model", choices=STOCK, default="omni-600m")
     app.add_argument("--profile", type=Path, action="append", default=[],
                      help="Optional local classifier profile. Repeat to load one per model.")
+    sorting = app.add_mutually_exclusive_group()
+    sorting.add_argument("--bucket-profile", type=Path, help="JSON profile with custom inbox buckets.")
+    sorting.add_argument("--binary", action="store_true", help="Use the legacy Action / No Action view.")
     oauth = commands.add_parser("authorize")
     oauth.add_argument("client_file", type=Path)
     export = commands.add_parser("export-mail", help="Export private inbox text for labeling.")
@@ -255,7 +265,15 @@ def main():
 
     if not (WEB / "index.html").is_file():
         parser.error("Build the frontend first with npm --prefix web run build.")
-    options = {}
+    bucket_profile = None if args.binary else DEFAULT_BUCKETS
+    if args.bucket_profile:
+        if args.mode == "sample":
+            parser.error("--bucket-profile requires sample-model or gmail mode.")
+        try:
+            bucket_profile = load_bucket_profile(args.bucket_profile)
+        except (ValueError, OSError) as error:
+            parser.error(f"Cannot load bucket profile: {error}")
+    options = {"bucket_profile": bucket_profile}
     profiles = worker = available = None
     if args.mode != "sample":
         from .classifier import ModelWorker, checkpoint_path
@@ -268,15 +286,15 @@ def main():
                 parser.error(f"Cannot load profile: {error}")
             profiles[profile.key] = profile
         profile = profiles[args.model]
-        worker = ModelWorker()
+        worker = ModelWorker(bucket_profile)
 
         def available(candidate):
             return (checkpoint_path(candidate) / "model.safetensors").is_file()
 
-        options = {
+        options.update({
             "classifier_version": profile.version,
             "classifier_factory": lambda: worker.for_profile(profile),
-        }
+        })
     elif args.profile:
         parser.error("--profile requires sample-model or gmail mode.")
 
@@ -298,11 +316,11 @@ def main():
         inbox = Inbox(args.mode, args.data_dir, **options)
         mailboxes = [inbox]
     jev = Jev(args.data_dir) if profiles else None
-    service = InboxService(inbox, mailboxes, args.model, profiles, worker, available, jev)
+    service = InboxService(inbox, mailboxes, args.model, profiles, worker, available, jev, bucket_profile)
     with ThreadingHTTPServer(("127.0.0.1", args.port), server_handler(service)) as server:
         if args.mode != "gmail":
             inbox.refresh()
-        print(f"Omni Mail: http://127.0.0.1:{server.server_port}", flush=True)
+        print(f"Fluid Mail: http://127.0.0.1:{server.server_port}", flush=True)
         try:
             server.serve_forever()
         except KeyboardInterrupt:

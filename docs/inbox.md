@@ -1,23 +1,54 @@
 # Use the inbox
 
-[Back to the Omni Mail walkthrough](../README.md)
+[Back to the Fluid Mail walkthrough](../README.md)
 
 ## Sync and process mail
 
-1. Open [Omni Mail](http://127.0.0.1:8765) and click **Sync mail** to pull
+1. Open [Fluid Mail](http://127.0.0.1:8765) and click **Sync mail** to pull
    up to 50 inbox threads per Gmail account. Open a row in **Inbox** to read
    the conversation. New mail appears as **Unprocessed** for the selected
    model until you process it.
 2. Tick a few familiar emails and click **Process selected**. Include
-   examples of both **Action** and **No Action**.
-3. Look in **No Action** for anything the model missed and in **Action**
-   for messages you would have ignored. Once you’ve checked those decisions,
-   click **Process remaining** to run the model on the rest.
+   messages from several folders and some where you owe a reply or a step.
+3. Check each folder assignment and open **Needs Action** to see what the
+   model flagged. Once you’ve checked those decisions, click **Process
+   remaining** to run the model on the rest.
 
-**Unprocessed** shows what’s waiting for the selected model. Each model or
-profile keeps its own decisions. A reply you owe or a failed payment to
-check can be **Action**. A routine update or completed request is usually
-**No Action**.
+**Unprocessed** shows what’s waiting for the selected model. Each model and
+folder profile keeps its own decisions. The folders are views within Fluid
+Mail. A message in the **Trash** view stays in Gmail.
+
+## Define your own folders
+
+Save a JSON file with two to twelve folders. Give each folder a stable ID, a
+display label, and a short description of what belongs there.
+
+```json
+{
+  "buckets": [
+    {
+      "id": "billing",
+      "label": "Billing",
+      "description": "Invoices, receipts, refunds, and other billing mail."
+    },
+    {
+      "id": "everything-else",
+      "label": "Everything else",
+      "description": "Messages that do not belong in Billing."
+    }
+  ]
+}
+```
+
+Add `--bucket-profile path/to/folders.json` to your `serve` command in Gmail
+or sample-model mode. Needs Action still applies across all folders. This
+command tries your profile on fictional mail with stock d1-2B.
+
+```sh
+python -m omni_mail serve --mode sample-model --model d1-2b --bucket-profile path/to/folders.json
+```
+
+To use the earlier Action / No Action mode, start Fluid Mail with `--binary`.
 
 ## Compare stock d1-2B with JEV
 1. Pick three to five borderline emails. Try a payment notice that could be
@@ -29,6 +60,6 @@ check can be **Action**. A routine update or completed request is usually
 3. [Connect a JEV provider](models.md#use-jev) if you haven’t already. Switch to
    **JEV**, select the same threads again, and click **Process selected**.
    Choose email text you’re comfortable sending to your provider.
-4. Compare where the models disagree against your own labels. Check which
-   model missed a real action or flagged something you’d ignore. You can
-   switch between models to revisit their saved decisions.
+4. Compare the folder assignments and action flags against your own
+   labels. Check which model missed a real action or flagged something
+   you’d ignore. Switch between models to revisit their saved decisions.

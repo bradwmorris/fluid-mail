@@ -1,6 +1,6 @@
-# Install Omni Mail
+# Install Fluid Mail
 
-[Back to the Omni Mail walkthrough](../README.md)
+[Back to the Fluid Mail walkthrough](../README.md)
 
 ## How it works
 
@@ -12,7 +12,7 @@
   in a separate directory for each Gmail account.
 - **Processing.** Click **Process** to run the selected model on the newest
   received inbox message in each chosen thread. With a local model, the
-  decision runs on your Mac. With JEV, Omni Mail sends those message inputs
+  decision runs on your Mac. With JEV, Fluid Mail sends those message inputs
   to the provider you picked. Each model or profile has its own saved
   decisions. [Decision models](models.md#how-the-decision-works)
 
@@ -42,6 +42,6 @@ After [building the frontend](#build-the-app), run:
 python3 -m omni_mail serve
 ```
 
-Open [Omni Mail](http://127.0.0.1:8765). The sample inbox uses fictional mail
+Open [Fluid Mail](http://127.0.0.1:8765). The sample inbox uses fictional mail
 and preset decisions. It runs without weights or account setup. If the
 default port is busy, pass `--port 8766` and open that port instead.

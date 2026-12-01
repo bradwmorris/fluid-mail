@@ -1,11 +1,16 @@
-# Omni Mail
+# Fluid Mail
 
-Omni Mail is a read-only Gmail inbox that labels incoming email **Action** or
-**No Action**. A local Python app serves the React and TypeScript interface on
-your Mac. **Sync mail** saves Gmail threads to a local SQLite database.
-**Process** runs a decision model on the newest received inbox message in
-each selected thread. You can read threads in Omni Mail and reply or manage
-mail in Gmail.
+Fluid Mail is a read-only Gmail inbox that sorts incoming email into folders
+you define and flags messages that need action. A local Python app serves the
+React and TypeScript interface on your Mac. **Sync mail** saves Gmail threads
+to a local SQLite database. **Process** runs a decision model on the newest
+received inbox message in each selected thread. You can read threads in Fluid
+Mail and reply or manage mail in Gmail.
+
+The default folders are **Reply**, **Action**, **Finance**, **Keep**, **News**,
+and **Trash**. The **Needs Action** view follows its own decision, so an
+unpaid bill and a paid receipt can share a folder while only the bill appears
+in Needs Action. [Define your own folders](docs/inbox.md#define-your-own-folders).
 
 Use Liquid AI's d1-2B or Omni 600M locally, or connect JEV through OpenRouter
 or TypeSafe. Start with the stock model and check a few decisions yourself.
@@ -13,6 +18,8 @@ The optional lab shows how to use DSPy and WeightSpace to test a small
 weight edit on your own labeled mail and load the resulting profile.
 
 ## Results on 400 emails
+
+This earlier comparison measured the Action / No Action decision.
 
 **JEV scored highest, and WeightSpace improved both local models.** Every
 run used the same 400 emails, frozen shared prompt, and 0.50 cutoff.
@@ -37,7 +44,7 @@ fresh mail. [How we ran the comparison](docs/experiment.md#shared-prompt-compari
 
 ## From inbox to a tuned profile
 
-1. **[Install Omni Mail](docs/install.md#build-the-app).** Build the app and
+1. **[Install Fluid Mail](docs/install.md#build-the-app).** Build the app and
    set up Python. You can [preview it with fictional mail](docs/install.md#try-the-sample-inbox).
 2. **[Connect Gmail](docs/gmail.md#connect-gmail).** Grant read-only access
    in Google's consent screen and start the local server.
@@ -58,8 +65,8 @@ fresh mail. [How we ran the comparison](docs/experiment.md#shared-prompt-compari
 8. **[Try a WeightSpace edit](omni-mail-lab/README.md#4-enable-the-optional-weightspace-step).**
    Use Codex to propose a weight edit and decide whether to keep it on
    validation.
-9. **[Compare and load your profile](omni-mail-lab/README.md#5-load-a-profile-in-omni-mail).**
+9. **[Compare and load your profile](omni-mail-lab/README.md#5-load-a-profile-in-fluid-mail).**
    Freeze and export your chosen profile, score it against stock on your
-   reserved emails, and try the profile in Omni Mail.
+   reserved emails, and try the profile in Fluid Mail.
 
 [Contributing and repository layout](CONTRIBUTING.md) · [License](LICENSE)

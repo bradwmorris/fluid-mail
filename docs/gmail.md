@@ -1,17 +1,17 @@
 # Gmail setup
 
-[Back to the Omni Mail walkthrough](../README.md)
+[Back to the Fluid Mail walkthrough](../README.md)
 
 ## Connect Gmail
 
-Omni Mail uses Google OAuth. The **Desktop app** JSON identifies your app
+Fluid Mail uses Google OAuth. The **Desktop app** JSON identifies your app
 to Google. When you run `authorize`, Google opens a browser window for
-sign-in and consent. Google sends a one-time code back to Omni Mail on your
-Mac. Omni Mail exchanges that code for a token and saves it locally in the
+sign-in and consent. Google sends a one-time code back to Fluid Mail on your
+Mac. Fluid Mail exchanges that code for a token and saves it locally in the
 mailbox's `gmail-token.json` for future syncs. Your Gmail password stays
 with Google. [Google OAuth for desktop apps](https://developers.google.com/identity/protocols/oauth2/native-app)
 
-The token grants `gmail.readonly`. Omni Mail can read mail for inbox sync
+The token grants `gmail.readonly`. Fluid Mail can read mail for inbox sync
 and lab exports. Sending replies, archiving, and changing Gmail labels
 remain actions you take in Gmail. Keep the downloaded JSON and the saved
 token private. [Gmail API permissions](https://developers.google.com/workspace/gmail/api/auth/scopes)
