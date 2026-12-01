@@ -3,6 +3,7 @@
 import json
 import sqlite3
 from contextlib import closing
+from dataclasses import asdict
 from datetime import datetime, timezone
 from threading import Lock, Thread
 
@@ -61,9 +62,10 @@ class Inbox:
             row = {key: thread[key] for key in ("id", "subject", "sender", "timestamp", "preview")}
             row.update(decision="unavailable" if target in failed else "unprocessed", bucket=None)
             if result:
-                if self.bucket_profile:
+                if result.startswith("{"):
                     classified = json.loads(result)
-                    row.update(decision=classified["decision"], bucket=classified["bucket"])
+                    row.update(decision=classified["decision"], bucket=classified["bucket"],
+                               cost_usd=classified.get("cost_usd"))
                 else:
                     row["decision"] = result
             rows.append(row)
@@ -182,8 +184,8 @@ class Inbox:
                     result = self.classifier(
                         target["from"], target.get("subject", thread["subject"]), target["body"],
                     )
-                if self.bucket_profile:
-                    result = json.dumps({"decision": result.decision, "bucket": result.bucket})
+                if isinstance(result, Classification):
+                    result = json.dumps(asdict(result))
                 with closing(sqlite3.connect(self.db)) as connection, connection:
                     connection.execute(
                         "INSERT OR REPLACE INTO decision VALUES (?, ?, ?)",

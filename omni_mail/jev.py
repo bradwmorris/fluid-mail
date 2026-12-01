@@ -2,6 +2,7 @@
 
 import hashlib
 import json
+import math
 import os
 from pathlib import Path
 from tempfile import NamedTemporaryFile
@@ -55,6 +56,7 @@ class Jev:
 
 class JevClassifier:
     def __init__(self, provider, key, bucket_profile=None):
+        self.provider = provider
         self.name, self.url, self.model, _ = PROVIDERS[provider]
         self.key = key
         self.bucket_options = bucket_profile.options() if bucket_profile else None
@@ -89,7 +91,8 @@ class JevClassifier:
         if not 200 <= response.status_code < 300:
             raise JevError(f"Jev via {self.name} returned an error. Try processing again.")
         try:
-            answers = response.json()["answers"]
+            data = response.json()
+            answers = data["answers"]
             score = answers["needs_action"]["noul"]
             if type(score) not in (float, int) or not 0 <= score <= 1:
                 raise ValueError
@@ -99,4 +102,8 @@ class JevClassifier:
         except (KeyError, TypeError, ValueError):
             raise JevError(f"Jev via {self.name} returned an invalid decision.") from None
         decision = "yes" if score >= CUTOFF else "no"
-        return Classification(decision, bucket) if self.bucket_options else decision
+        usage = data.get("usage")
+        cost = usage.get("cost") if self.provider == "openrouter" and isinstance(usage, dict) else None
+        if type(cost) not in (float, int) or not 0 <= cost < math.inf:
+            cost = None
+        return Classification(decision, bucket, cost) if self.bucket_options or cost is not None else decision

@@ -46,7 +46,11 @@ saved provider in the decision model picker.
 The key is stored in the app's private data directory. Fluid Mail saves
 decisions separately for each provider. Clicking **Process** with JEV selected
 sends each chosen message's sender and subject (up to 512 characters each)
-and up to 12,000 characters of body text to that provider. Provider usage may
+and up to 12,000 characters of normalized body text to that provider. The
+request uses the newest received message still in the inbox for each thread.
+The footer totals the USD costs OpenRouter reported for the latest saved
+results in the current inbox. Open a thread to see its reported cost.
+Provider usage may
 incur charges. [OpenRouter Jev](https://openrouter.ai/typesafe/jev-1.14) · [TypeSafe setup](https://docs.typesafe.ai/introduction/quickstart)
 
 ## How the decision works
@@ -58,6 +62,6 @@ whether the recipient owes a reply or another step.
 
 For Omni 600M and d1-2B, a DSPy `Predict` call supplies both questions and
 `dspy-wsp` runs the model on your Mac. The local profile's cutoff controls
-what appears in **Needs Action**. Both stock profiles use 0.50. JEV asks
+which threads the model flags for **Action**. Both stock profiles use 0.50. JEV asks
 both questions in one provider request and uses a 0.50 action cutoff.
 [Folder comparison](experiment.md#folder-and-action-comparison) · [Classifier code](../omni_mail/classifier.py)

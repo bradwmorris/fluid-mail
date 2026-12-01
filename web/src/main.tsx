@@ -9,21 +9,38 @@ type Bucket = { id: string; label: string };
 
 const inboxViews: View[] = [
   { value: 'all', label: 'Inbox', icon: '▤', empty: 'No inbox threads. Click Sync mail to load your inbox.' },
-  { value: 'yes', label: 'Needs Action', icon: '✓', empty: 'No threads flagged for action.' },
+  { value: 'yes', label: 'Action', icon: '⚑', empty: 'No threads need action.' },
   { value: 'no', label: 'No Action', icon: '–', empty: 'No threads processed as No Action.' },
   { value: 'unprocessed', label: 'Unprocessed', icon: '○', empty: 'All inbox threads have been processed.' },
 ];
 
 const decisionLabels: Record<Decision, string> = {
-  yes: 'Needs Action',
+  yes: 'Needs action',
   no: 'No Action',
   unprocessed: 'Unprocessed',
   unavailable: 'Unavailable',
 };
 
+const bucketIcons = new Map([
+  ['reply', '↩'], ['finance', '$'], ['keep', '◆'], ['news', '▤'], ['trash', '🗑︎'],
+]);
+
+function needsAction(row: Row) {
+  return row.decision === 'yes' || row.bucket === 'action' || row.bucket === 'reply';
+}
+
 function matches(row: Row, filter: Filter) {
   if (filter.startsWith('bucket:')) return row.bucket === filter.slice('bucket:'.length);
+  if (filter === 'yes') return needsAction(row);
   return filter === 'all' || row.decision === filter || (filter === 'unprocessed' && row.decision === 'unavailable');
+}
+
+const costFormat = new Intl.NumberFormat('en-US', {
+  style: 'currency', currency: 'USD', maximumFractionDigits: 6,
+});
+
+function formatCost(cost: number) {
+  return cost > 0 && cost < 0.000001 ? '<$0.000001' : costFormat.format(cost);
 }
 
 type Row = {
@@ -34,6 +51,7 @@ type Row = {
   timestamp: number;
   decision: Decision;
   bucket?: string | null;
+  cost_usd?: number | null;
   account?: string;
 };
 type Inbox = {
@@ -98,7 +116,8 @@ function ThreadReader({ row, bucket, revision, close }: { row: Row; bucket?: str
       <div className="reader-meta">
         {row.account && <span className="account-name" title={row.account}>{row.account}</span>}
         {bucket && <BucketLabel label={bucket} />}
-        <DecisionLabel decision={row.decision} />
+        <DecisionLabel decision={needsAction(row) ? 'yes' : row.decision} />
+        {row.cost_usd != null && <span className="triage-cost">OpenRouter {formatCost(row.cost_usd)} USD</span>}
         {thread && <span>{thread.messages.length} {thread.messages.length === 1 ? 'message' : 'messages'}</span>}
       </div>
     </header>
@@ -182,8 +201,8 @@ function App() {
   const buckets = inbox?.buckets ?? [];
   const bucketLabels = new Map(buckets.map(bucket => [bucket.id, bucket.label]));
   const bucketViews = buckets.map<View>(bucket => ({
-    value: `bucket:${bucket.id}`, label: bucket.label, icon: '▪', empty: 'No threads in this folder.',
-  }));
+    value: `bucket:${bucket.id}`, label: bucket.label, icon: bucketIcons.get(bucket.id) ?? '▪', empty: 'No threads in this folder.',
+  })).filter(option => option.value !== 'bucket:action');
   const mainViews = inboxViews.filter(option => option.value !== 'no' || bucketViews.length === 0);
   const activeView = mainViews.find(option => option.value === filter)
     ?? bucketViews.find(option => option.value === filter) ?? inboxViews[0];
@@ -191,6 +210,10 @@ function App() {
   const current = all.find(row => row.id === selected);
   const busy = updating || Boolean(inbox && inbox.stage !== 'idle');
   const activeJev = inbox?.jev?.find(option => inbox.model === 'jev-' + option.id);
+  const showCost = activeJev?.id === 'openrouter';
+  const pricedRows = showCost ? all.filter(row => row.cost_usd != null) : [];
+  const cost = pricedRows.reduce((total, row) => total + (row.cost_usd ?? 0), 0);
+  const hasUnpriced = showCost && all.some(row => row.cost_usd == null && (row.decision === 'yes' || row.decision === 'no'));
   const selectedProvider = inbox?.jev?.find(option => option.id === provider);
   const status = inbox?.stage === 'syncing' ? 'Syncing mail…'
     : inbox?.stage === 'classifying' ? (activeJev ? `Processing via ${activeJev.label}…` : 'Processing on this Mac…')
@@ -315,7 +338,8 @@ function App() {
         {rows.length === 0 && <p className="notice">{!inbox || inbox.stage === 'syncing' ? 'Loading mail…' : activeView.empty}</p>}
         <div className="rows">{rows.map(row => {
           const bucket = row.bucket ? bucketLabels.get(row.bucket) : undefined;
-          return <div className="mail-entry" key={row.id} data-checked={checked.includes(row.id)}>
+          const decision = needsAction(row) ? 'yes' : row.decision;
+          return <div className="mail-entry" key={row.id} data-checked={checked.includes(row.id)} data-needs-action={decision === 'yes'}>
             <input
               type="checkbox"
               className="row-check"
@@ -335,7 +359,7 @@ function App() {
             >
               <span className="mail-labels">
                 {bucket && <BucketLabel label={bucket} />}
-                {(row.decision !== 'no' || !bucket) && <DecisionLabel decision={row.decision} />}
+                {(decision !== 'no' || !bucket) && <DecisionLabel decision={decision} />}
               </span>
               <span className="sender">{row.sender}</span>
               <strong>{row.subject}</strong>
@@ -355,6 +379,10 @@ function App() {
       <span className="source" title={source}>{source}
         {activeJev && <span title="Processing sends email text to this provider."> · JEV via {activeJev.label}</span>}
       </span>
+      {showCost && <span className="triage-cost" title="OpenRouter cost reported for the latest saved result on each inbox thread.">
+        {pricedRows.length > 0 ? `Triage cost ${formatCost(cost)} USD${hasUnpriced ? ' (partial)' : ''}`
+          : hasUnpriced ? 'Triage cost unavailable' : 'Triage cost —'}
+      </span>}
       <span className="sync" role="status">{status}</span>
     </footer>
     </main>

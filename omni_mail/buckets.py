@@ -36,6 +36,7 @@ class BucketProfile:
 class Classification:
     decision: str
     bucket: str | None = None
+    cost_usd: float | None = None
 
 
 DEFAULT_BUCKETS = BucketProfile((

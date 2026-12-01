@@ -10,8 +10,9 @@
    model until you process it.
 2. Tick a few familiar emails and click **Process selected**. Include
    messages from several folders and some where you owe a reply or a step.
-3. Check each folder assignment and open **Needs Action** to see what the
-   model flagged. Once you’ve checked those decisions, click **Process
+3. Check each folder assignment and open **Action** to see messages the
+   model flagged, plus messages filed as Reply or Action. These messages
+   have an amber flag. Once you’ve checked those decisions, click **Process
    remaining** to run the model on the rest.
 
 **Unprocessed** shows what’s waiting for the selected model. Each model and
@@ -41,7 +42,7 @@ display label, and a short description of what belongs there.
 ```
 
 Add `--bucket-profile path/to/folders.json` to your `serve` command in Gmail
-or sample-model mode. Needs Action still applies across all folders. This
+or sample-model mode. The Action view includes flagged mail across all folders. This
 command tries your profile on fictional mail with stock d1-2B.
 
 ```sh

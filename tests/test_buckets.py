@@ -76,9 +76,30 @@ class BucketTests(unittest.TestCase):
         self.assertEqual(set(questions), {"needs_action", "bucket"})
         self.assertEqual(questions["bucket"]["criteria"], DEFAULT_BUCKETS.options())
 
+        post.return_value.json.return_value["usage"] = {"cost": 0.000026292}
+        self.assertEqual(classify("Sender", "Subject", "Fictional message").cost_usd, 0.000026292)
+        post.return_value.json.return_value["usage"]["cost"] = True
+        self.assertIsNone(classify("Sender", "Subject", "Fictional message").cost_usd)
         post.return_value.json.return_value["answers"]["bucket"]["choice"] = "unknown"
         with self.assertRaisesRegex(JevError, "invalid decision"):
             classify("Sender", "Subject", "Fictional message")
+
+    def test_reported_openrouter_cost_survives_reopen(self):
+        with TemporaryDirectory() as directory:
+            app_data = Path(directory)
+            for profile in (None, DEFAULT_BUCKETS):
+                with self.subTest(profile=profile):
+                    predict = lambda *fields: Classification(
+                        "yes", "reply" if profile else None, 0.000026292,
+                    )
+                    inbox = Inbox("sample-model", app_data, "priced", lambda: predict, bucket_profile=profile)
+                    inbox._refresh()
+                    thread = inbox.read()[2][0]
+                    inbox._classify([thread])
+                    reopened = Inbox("sample-model", app_data, "priced", bucket_profile=profile)
+                    row = next(row for row in reopened.overview()["threads"] if row["id"] == thread["id"])
+                    self.assertEqual(row["cost_usd"], 0.000026292)
+                    self.assertEqual(row["decision"], "yes")
 
 
 if __name__ == "__main__":

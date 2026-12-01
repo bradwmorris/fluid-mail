@@ -8,9 +8,10 @@ received inbox message in each selected thread. You can read threads in Fluid
 Mail and reply or manage mail in Gmail.
 
 The default folders are **Reply**, **Action**, **Finance**, **Keep**, **News**,
-and **Trash**. The **Needs Action** view follows its own decision, so an
-unpaid bill and a paid receipt can share a folder while only the bill appears
-in Needs Action. [Define your own folders](docs/inbox.md#define-your-own-folders).
+and **Trash**. The **Action** view combines threads that need attention with
+threads filed under Reply or Action. An unpaid bill and a paid receipt can
+share a folder while only the bill appears in Action.
+[Define your own folders](docs/inbox.md#define-your-own-folders).
 
 Use Liquid AI's d1-2B or Omni 600M locally, or connect JEV through OpenRouter
 or TypeSafe. Start with the stock model and check a few decisions yourself.
