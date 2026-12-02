@@ -26,6 +26,9 @@ The standard setup needs no local model downloads. **Sync mail** saves
 threads on your Mac. **Process** sends the sender, subject, and message text
 for the chosen emails to the Jev provider you connected.
 
+Try the [Jev and SideQuestions notebook](omni_mail/omni-mail-lab/README.md#try-jev-and-sidequestions)
+to compare plain Jev with the optimizer's selected program on fictional mail.
+
 [Omni Mail research and local-model customization](omni_mail/README.md) ·
 [Contributing](CONTRIBUTING.md) · [License](LICENSE)
 

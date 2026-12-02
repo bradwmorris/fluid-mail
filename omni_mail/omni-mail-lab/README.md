@@ -1,5 +1,48 @@
 # Omni Mail Lab
 
+[Try Jev and SideQuestions](#try-jev-and-sidequestions) with a hosted model
+and fictional mail, or use the local-model notebooks below.
+
+## Try Jev and SideQuestions
+
+[Open the Jev and SideQuestions notebook](side-questions-jev.ipynb) to see
+Jev answer two typed questions about an email, run DSPy's SideQuestions
+optimizer, and compare the selected program with plain Jev on 18 separate
+fictional emails. This is a teaching notebook for the six starter
+categories. It has no Gmail or local-model dependency.
+
+From the checkout, prepare a separate Python 3.12 environment and launch Jupyter:
+
+```sh
+uv venv --python 3.12 .venv-sidequestions
+uv pip install --python .venv-sidequestions/bin/python \
+  'dspy==3.5.0' 'dspy-side-questions==0.1.0' 'requests>=2.32,<3' notebook ipykernel
+.venv-sidequestions/bin/python -m notebook
+```
+
+Set `OPENROUTER_API_KEY` in the launching shell before starting Jupyter.
+The notebook sends fictional messages to Jev and fictional development
+examples to the GPT-4.1 mini reflection model, both through OpenRouter.
+OpenRouter may charge for these requests.
+
+### Example run
+
+A live run used 24 fitting, 12 search, 12 selection, and 18 final examples.
+SideQuestions tried two sets of extra questions and kept plain Jev for
+both outputs. The final predictions were identical.
+
+| Program | Folder correct | Missed actions | False alerts | Median request | OpenRouter cost |
+|---|---:|---:|---:|---:|---:|
+| Plain Jev | 18/18 | 0/6 | 0/12 | 509 ms | $0.000447 |
+| SideQuestions selection | 18/18 | 0/6 | 0/12 | 517 ms | $0.000447 |
+
+Latency and cost cover the 18 final requests per arm. They exclude compile
+and reflection. The notebook also shows how a proposed question moved a
+fitted probability on a development example. This fictional set gives
+no evidence of better inbox decisions from side questions.
+
+## Customize a local model
+
 Use the same local classifier as the app to answer one question about each
 email. Does it require **Action**, or is it **No Action**? The notebooks show
 how to measure the original model, adjust its decision cutoff, and optionally

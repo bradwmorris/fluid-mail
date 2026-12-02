@@ -28,6 +28,12 @@ category. Decisions are stored separately for each model and category
 profile. [Edit your categories](inbox.md#change-your-categories) ·
 [Folder benchmark](benchmarks.md#folder-and-action-comparison)
 
+## Try SideQuestions
+
+The [fictional-mail notebook](../omni_mail/omni-mail-lab/README.md#try-jev-and-sidequestions)
+teaches typed decisions, extra yes/no questions, and held-out evaluation.
+The inbox uses plain Jev. The notebook runs separately from your Gmail inbox.
+
 <a id="set-up-local-inference"></a>
 
 ## Use a local model

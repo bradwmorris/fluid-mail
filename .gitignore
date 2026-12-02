@@ -1,5 +1,6 @@
 __pycache__/
 .venv/
+.venv-sidequestions/
 .env*
 node_modules/
 web/dist/
@@ -25,6 +26,7 @@ client_secret*.json
 !/omni_mail/omni-mail-lab/README.md
 !/omni_mail/omni-mail-lab/tune-omni-600m.ipynb
 !/omni_mail/omni-mail-lab/tune-d1-2b.ipynb
+!/omni_mail/omni-mail-lab/side-questions-jev.ipynb
 !/omni_mail/omni-mail-lab/examples/
 /omni_mail/omni-mail-lab/examples/*
 !/omni_mail/omni-mail-lab/examples/sample-labels.csv
