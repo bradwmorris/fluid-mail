@@ -1,0 +1,34 @@
+{
+  "buckets": [
+    {
+      "id": "reply",
+      "label": "Reply",
+      "description": "The recipient owes a substantive reply in the conversation."
+    },
+    {
+      "id": "action",
+      "label": "Action",
+      "description": "The recipient owes a concrete step other than replying, such as paying an unpaid invoice or addressing a credible risk to their work."
+    },
+    {
+      "id": "finance",
+      "label": "Finance",
+      "description": "A financial record to keep, such as a paid receipt or refund confirmation, with no further work due."
+    },
+    {
+      "id": "keep",
+      "label": "Keep",
+      "description": "A useful nonfinancial record or a conversation that has ended with no further work due."
+    },
+    {
+      "id": "news",
+      "label": "News",
+      "description": "Editorial or informational mail the recipient would keep."
+    },
+    {
+      "id": "trash",
+      "label": "Trash",
+      "description": "Mail the recipient would discard, including clear sales pitches and optional promotions."
+    }
+  ]
+}

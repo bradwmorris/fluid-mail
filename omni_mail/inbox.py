@@ -3,19 +3,24 @@
 import json
 import sqlite3
 from contextlib import closing
+from dataclasses import asdict
 from datetime import datetime, timezone
 from threading import Lock, Thread
 
 from . import gmail
+from .buckets import Classification
 from .jev import JevError
 from .sample import sample_threads
 
 
 class Inbox:
-    def __init__(self, mode, directory, classifier_version=None, classifier_factory=None):
+    def __init__(self, mode, directory, classifier_version=None, classifier_factory=None,
+                 bucket_profile=None):
         self.mode = mode
         self.directory = directory
-        self.classifier_version = "sample-fixtures-v1" if mode == "sample" else classifier_version
+        self.bucket_profile = bucket_profile
+        version = "sample-fixtures-v1" if mode == "sample" else classifier_version
+        self.classifier_version = bucket_profile.version(version) if bucket_profile else version
         self.classifier_factory = classifier_factory
         self.classifier = None
         self.db = directory / f"{mode}.sqlite3"
@@ -55,10 +60,18 @@ class Inbox:
             target = thread["target"]
             result = decisions.get(target)
             row = {key: thread[key] for key in ("id", "subject", "sender", "timestamp", "preview")}
-            row["decision"] = result or ("unavailable" if target in failed else "unprocessed")
+            row.update(decision="unavailable" if target in failed else "unprocessed", bucket=None)
+            if result:
+                if result.startswith("{"):
+                    classified = json.loads(result)
+                    row.update(decision=classified["decision"], bucket=classified["bucket"],
+                               cost_usd=classified.get("cost_usd"))
+                else:
+                    row["decision"] = result
             rows.append(row)
         return {"mode": self.mode, "account": account, "synced": synced, "stage": stage,
-                "error": error, "limit": gmail.LIMIT, "threads": rows}
+                "error": error, "limit": gmail.LIMIT, "threads": rows,
+                "buckets": self.bucket_profile.navigation() if self.bucket_profile else []}
 
     def thread(self, identifier):
         for thread in self.read()[2]:
@@ -78,7 +91,7 @@ class Inbox:
         with self.lock:
             if self.stage != "idle":
                 raise RuntimeError("Wait for the current inbox pass to finish.")
-            self.classifier_version = version
+            self.classifier_version = self.bucket_profile.version(version) if self.bucket_profile else version
             self.classifier_factory = factory
             self.classifier = None
             self.failed.clear()
@@ -162,6 +175,8 @@ class Inbox:
             try:
                 if self.mode == "sample":
                     result = thread["sample_decision"]
+                    if self.bucket_profile:
+                        result = Classification(result, thread["sample_bucket"])
                 else:
                     target = next(message for message in thread["messages"] if message["id"] == thread["target"])
                     if target["body"] is None:
@@ -169,6 +184,8 @@ class Inbox:
                     result = self.classifier(
                         target["from"], target.get("subject", thread["subject"]), target["body"],
                     )
+                if isinstance(result, Classification):
+                    result = json.dumps(asdict(result))
                 with closing(sqlite3.connect(self.db)) as connection, connection:
                     connection.execute(
                         "INSERT OR REPLACE INTO decision VALUES (?, ?, ?)",
@@ -213,6 +230,7 @@ class CombinedInbox:
             "synced": min(sync_times) if len(sync_times) == len(snapshots) else None,
             "revision": "|".join(box["synced"] or "" for _, box in snapshots),
             "error": " ".join(errors) or None, "limit": gmail.LIMIT, "threads": rows,
+            "buckets": snapshots[0][1]["buckets"] if snapshots else [],
         }
 
     def thread(self, identifier):

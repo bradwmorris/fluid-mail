@@ -1,5 +1,6 @@
 __pycache__/
 .venv/
+.venv-sidequestions/
 .env*
 node_modules/
 web/dist/
@@ -21,11 +22,13 @@ web/dist/
 client_secret*.json
 
 # Review future lab files before making them eligible for Git.
-/omni-mail-lab/*
-!/omni-mail-lab/README.md
-!/omni-mail-lab/tune-omni-600m.ipynb
-!/omni-mail-lab/tune-d1-2b.ipynb
-!/omni-mail-lab/examples/
-/omni-mail-lab/examples/*
-!/omni-mail-lab/examples/sample-labels.csv
+/omni_mail/omni-mail-lab/*
+!/omni_mail/omni-mail-lab/README.md
+!/omni_mail/omni-mail-lab/tune-omni-600m.ipynb
+!/omni_mail/omni-mail-lab/tune-d1-2b.ipynb
+!/omni_mail/omni-mail-lab/side-questions-jev.ipynb
+!/omni_mail/omni-mail-lab/examples/
+/omni_mail/omni-mail-lab/examples/*
+!/omni_mail/omni-mail-lab/examples/sample-labels.csv
 jev-*.key
+jev-provider

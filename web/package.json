@@ -1,5 +1,5 @@
 {
-  "name": "omni-mail",
+  "name": "fluid-mail",
   "private": true,
   "type": "module",
   "scripts": { "build": "tsc --noEmit && vite build" },

@@ -6,7 +6,7 @@ from pathlib import Path
 from threading import Lock
 
 import dspy
-from dspy.experimental import Noul
+from dspy.experimental import Choice, Noul
 from dspy_wsp.backends.decision import D1Backend, D1LMBackend
 from dspy_wsp.decision.families.d1_lm import encoding as d1_encoding
 from dspy_wsp.decision.families.d1_omni import encoding as omni_encoding
@@ -14,6 +14,7 @@ from dspy_wsp.decision.schema import Question
 from dspy_wsp.patch import Patch
 from huggingface_hub.constants import HF_HUB_CACHE
 
+from .buckets import BUCKET_QUESTION, Classification
 from .profiles import QUESTION, read_patch_hashes
 
 INPUTS = ("sender", "subject", "body")
@@ -25,19 +26,20 @@ def inbox_request(state, questions):
     fields = state["inputs"]
     question = questions["needs_action"]
     if tuple(fields) != INPUTS or state.get("demos") or question.type != "noul":
-        raise ValueError("Expected sender, subject, and body and one YES/NO decision.")
-    return fields, replace(question, instructions=state["instructions"])
+        raise ValueError("Expected sender, subject, body, and the YES/NO action decision.")
+    return fields, {**questions, "needs_action": replace(question, instructions=state["instructions"])}
 
 
 class InboxD1Backend(D1LMBackend):
     def _encode_request(self, state, questions):
-        fields, question = inbox_request(state, questions)
-        encoded = super()._encode_request(fields, {"needs_action": question})
-        full = d1_encoding.prefix(self.tok, fields) + d1_encoding.suffix(self.tok, question, self.scheme)
-        if len(encoded) != 1:
-            raise ValueError("Expected one request for the action decision.")
+        fields, prepared = inbox_request(state, questions)
+        encoded = super()._encode_request(fields, prepared)
+        # Keep the original action question first and verify it sees the same input.
+        full = d1_encoding.prefix(self.tok, fields) + d1_encoding.suffix(
+            self.tok, prepared["needs_action"], self.scheme,
+        )
         row, names = encoded[0]
-        if names != ["needs_action"] or row.ids != self.tok.encode(full):
+        if names[0] != "needs_action" or row.ids[:row.slots[0] + 1] != self.tok.encode(full):
             raise ValueError("The native request differs from the complete input.")
         return encoded
 
@@ -50,8 +52,12 @@ class InboxOmniBackend(D1Backend):
         return self.tok.token_id(omni_encoding.DELIM[name])
 
     def _encode_request(self, state, questions):
-        fields, question = inbox_request(state, questions)
+        fields, prepared = inbox_request(state, questions)
         state_ids = self.text_ids(omni_encoding.serialize(fields))
+        return [(self._encode_question(state_ids, question), [name])
+                for name, question in prepared.items()]
+
+    def _encode_question(self, state_ids, question):
         ids = [self.tok.bos_token_id, self.delimiter("state"), *state_ids,
                self.delimiter("q"), *self.text_ids(question.instructions)]
         markers = []
@@ -62,16 +68,14 @@ class InboxOmniBackend(D1Backend):
         ids.append(self.delimiter("decide"))
         if len(ids) > self.max_length:
             raise ValueError(f"Message exceeds the {self.max_length:,}-token context.")
-        return [((ids, markers, question), ["needs_action"])]
+        return ids, markers, question
 
-    def fit_inputs(self, fields, instructions):
+    def fit_inputs(self, fields, instructions, bucket_profile=None):
         # Match the long-email preparation used for the V2 scores.
-        question = Question(type="noul", instructions=instructions)
-        overhead = 4 + len(self.text_ids(question.instructions)) + sum(
-            3 + len(self.text_ids(" " + option)) for option in omni_encoding.render_options(question)
-        )
-
-        overhead = max(overhead, V2_CONTEXT_OVERHEAD)
+        questions = [Question(type="noul", instructions=instructions)]
+        if bucket_profile:
+            questions.append(Question("choice", BUCKET_QUESTION, bucket_profile.options()))
+        overhead = max(V2_CONTEXT_OVERHEAD, *(len(self._encode_question([], q)[0]) for q in questions))
 
         def fits():
             return overhead + len(self.text_ids(omni_encoding.serialize(fields))) <= self.max_length
@@ -105,10 +109,13 @@ class ClassifyEmail(dspy.Signature):
     needs_action: Noul = dspy.OutputField(desc=QUESTION)
 
 
-def decision_program(backend, profile, *, cache=False):
+def decision_program(backend, profile, *, cache=False, bucket_profile=None):
     signature = ClassifyEmail.with_instructions(profile.instructions).with_updated_fields(
         "needs_action", desc=profile.question
     )
+    if bucket_profile:
+        options = tuple(bucket_profile.options().items())
+        signature = signature.append("bucket", dspy.OutputField(desc=BUCKET_QUESTION), Choice[options])
     program = dspy.Predict(signature)
     program.set_lm(backend.lm(cache=cache))
     program.fields["needs_action"] = {"threshold": profile.cutoff}
@@ -121,8 +128,9 @@ def checkpoint_path(profile):
 
 
 class LocalClassifier:
-    def __init__(self, profile):
+    def __init__(self, profile, bucket_profile=None):
         self.profile = profile
+        self.bucket_profile = bucket_profile
         checkpoint = checkpoint_path(profile)
         if not (checkpoint / "model.safetensors").is_file():
             raise FileNotFoundError(f"Download {profile.label} using the README before selecting it.")
@@ -138,19 +146,26 @@ class LocalClassifier:
                     name: tensor.float().numpy()
                     for name, tensor in patch.edited_tensors(self.backend.reader).items()
                 })
-            self.program = decision_program(self.backend, profile)
+            self.program = decision_program(self.backend, profile, bucket_profile=bucket_profile)
         except BaseException:
             self.close()
             raise
 
-    def predict(self, sender, subject, body):
+    def _prediction(self, sender, subject, body):
         fields = dict(zip(INPUTS, (sender, subject, body)))
         if isinstance(self.backend, InboxOmniBackend):
-            fields = self.backend.fit_inputs(fields, self.profile.instructions)
-        return self.program(**fields).needs_action
+            fields = self.backend.fit_inputs(fields, self.profile.instructions, self.bucket_profile)
+        return self.program(**fields)
+
+    def predict(self, sender, subject, body):
+        return self._prediction(sender, subject, body).needs_action
 
     def __call__(self, sender, subject, body):
-        return "yes" if self.predict(sender, subject, body).value else "no"
+        prediction = self._prediction(sender, subject, body)
+        decision = "yes" if prediction.needs_action.value else "no"
+        if self.bucket_profile:
+            return Classification(decision, prediction.bucket.value)
+        return decision
 
     def close(self):
         self.backend.close()
@@ -159,16 +174,17 @@ class LocalClassifier:
 class ModelWorker:
     """Both inboxes use one local model on one worker thread."""
 
-    def __init__(self):
+    def __init__(self, bucket_profile=None):
         self.executor = ThreadPoolExecutor(max_workers=1, thread_name_prefix="omni-model")
         self.lock = Lock()
         self.model = None
+        self.bucket_profile = bucket_profile
 
     def _load(self, profile):
         if self.model and self.model.profile == profile:
             return
         self._unload()
-        self.model = LocalClassifier(profile)
+        self.model = LocalClassifier(profile, self.bucket_profile)
 
     def for_profile(self, profile):
         with self.lock:
