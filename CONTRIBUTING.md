@@ -5,12 +5,13 @@
 ## Repository layout and local data
 
 ```text
-README.md         End-to-end walkthrough
-docs/             Installation, Gmail, model, and inbox guides
-omni_mail/        Gmail sync, local inbox store, and shared classifier
-web/              Inbox UI
-omni-mail-lab/    Public tuning notebooks and fictional fixtures
-licenses/         Notices for styles adapted from Commons
+README.md                   Jev-first setup
+docs/                       Installation, Gmail, Jev, and category guides
+omni_mail/                  Gmail sync, inbox store, and model integrations
+omni_mail/omni-mail-lab/     Local tuning notebooks and fictional fixtures
+omni_mail/research/          Original Omni Mail results and experiment notes
+web/                        Inbox UI
+licenses/                   Notices for styles adapted from Commons
 ```
 
 Keep real mail, label CSVs, run logs, notebook outputs, and personal profiles

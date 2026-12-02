@@ -1,14 +1,16 @@
 """Profile-specific filing and the independently stored action decision."""
 
 import json
+import os
 from pathlib import Path
 from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import Mock, patch
 
+from omni_mail.__main__ import InboxService
 from omni_mail.buckets import DEFAULT_BUCKETS, Classification, load_bucket_profile
 from omni_mail.inbox import CombinedInbox, Inbox
-from omni_mail.jev import JevClassifier, JevError
+from omni_mail.jev import Jev, JevClassifier, JevError
 
 
 def write_profile(path, *, duplicate=False):
@@ -63,6 +65,27 @@ class BucketTests(unittest.TestCase):
             write_profile(path, duplicate=True)
             with self.assertRaisesRegex(ValueError, "distinct ID"):
                 load_bucket_profile(path)
+
+    @patch.dict(os.environ, {"OPENROUTER_API_KEY": "", "TYPESAFE_API_KEY": ""})
+    def test_jev_connect_selects_provider_without_a_local_model(self):
+        with TemporaryDirectory() as directory:
+            app_data = Path(directory)
+            jev = Jev(app_data)
+            inbox = Inbox("gmail", app_data, bucket_profile=DEFAULT_BUCKETS)
+            service = InboxService(inbox, [inbox], jev=jev, bucket_profile=DEFAULT_BUCKETS)
+            self.assertIsNone(service.overview()["model"])
+            self.assertEqual(service.process(None)[1], 422)
+
+            state, status = service.connect_jev("typesafe", "fictional-typesafe-key")
+            self.assertEqual(status, 200)
+            self.assertEqual(state["model"], "jev-typesafe")
+            self.assertEqual(inbox.classifier_version, DEFAULT_BUCKETS.version(jev.version("typesafe")))
+
+            state, status = service.connect_jev("openrouter", "fictional-openrouter-key")
+            self.assertEqual(status, 200)
+            self.assertEqual(state["model"], "jev-openrouter")
+            self.assertEqual(service.choose("jev-typesafe")[1], 200)
+            self.assertEqual(Jev(app_data).preferred_provider(), "typesafe")
 
     @patch("requests.post")
     def test_jev_asks_both_questions_in_one_request(self, post):

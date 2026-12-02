@@ -58,7 +58,7 @@ type Inbox = {
   mode: 'sample' | 'sample-model' | 'gmail';
   account: string | null;
   account_count?: number;
-  model?: string;
+  model?: string | null;
   models?: { id: string; label: string; available: boolean }[];
   jev?: { id: string; label: string; connected: boolean }[];
   revision?: string;
@@ -278,13 +278,14 @@ function App() {
       <button type="button" className="sync-button" disabled={busy} onClick={() => void update('/api/sync')}>
         <span aria-hidden="true">↻</span> Sync mail
       </button>
-      {inbox?.models && <select className="model-select" aria-label="Decision model"
-        disabled={busy} value={inbox.model}
+      {Boolean(inbox?.models?.length) && <select className="model-select" aria-label="Decision model"
+        disabled={busy} value={inbox?.model ?? ''}
         onChange={event => {
           if (event.target.value.startsWith('jev-')) setProvider(event.target.value.slice(4));
           void update('/api/model/' + encodeURIComponent(event.target.value));
         }}>
-        {inbox.models.map(model => <option key={model.id} value={model.id} disabled={!model.available}>
+        {!inbox?.model && <option value="" disabled>Choose model</option>}
+        {inbox?.models?.map(model => <option key={model.id} value={model.id} disabled={!model.available}>
           {model.label}{model.available ? '' : ' (download required)'}
         </option>)}
       </select>}
@@ -293,7 +294,10 @@ function App() {
         <img src="/assets/typesafe-mark.png" alt="" width="16" height="16" /> JEV
       </button>}
       <button type="button" className="process-button" disabled={busy || !processCount}
-        onClick={() => void update('/api/process', { thread_ids: checked.length ? checked : null })}>
+        onClick={() => {
+          if (inbox?.jev && !inbox.model) showJevSettings();
+          else void update('/api/process', { thread_ids: checked.length ? checked : null });
+        }}>
         <span aria-hidden="true">ϟ</span> Process {checked.length ? 'selected' : 'remaining'}{processCount > 0 ? ` (${processCount})` : ''}
       </button>
     </header>

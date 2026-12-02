@@ -6,6 +6,7 @@ import json
 import re
 from datetime import datetime, timezone
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+from importlib.util import find_spec
 from pathlib import Path
 from threading import Lock
 from urllib.parse import unquote, urlsplit
@@ -35,11 +36,11 @@ class InboxService:
 
     def snapshot(self):
         data = self.inbox.overview()
-        if self.profiles:
+        if self.profiles or self.jev:
             data["model"] = self.model
             data["models"] = [
                 {"id": key, "label": profile.label, "available": self.model_available(profile)}
-                for key, profile in self.profiles.items()
+                for key, profile in (self.profiles or {}).items()
             ]
         if self.jev:
             providers = [
@@ -74,6 +75,8 @@ class InboxService:
             if self.model and self.model.startswith("jev-"):
                 if not self.jev.key(self.model.removeprefix("jev-")):
                     return {"error": "Connect a Jev API key to process mail."}, 422
+            elif self.jev and self.model is None:
+                return {"error": "Connect Jev in Settings to process mail."}, 422
             elif self.profiles and not self.model_available(self.profiles[self.model]):
                 return {"error": "Download the selected model using the setup guide."}, 422
             self.inbox.process(identifiers)
@@ -95,9 +98,11 @@ class InboxService:
             if self.jev and key.startswith("jev-") and provider in PROVIDERS:
                 if not self.jev.key(provider):
                     return {"error": "Connect an API key for this Jev provider."}, 422
-                return self._activate(
-                    key, self.jev.version(provider), lambda: self.jev.classifier(provider, self.bucket_profile),
-                )
+                try:
+                    self.jev.select(provider)
+                except OSError:
+                    return {"error": "Couldn’t save the Jev provider selection."}, 500
+                return self._activate_jev(provider)
             if not self.profiles or key not in self.profiles:
                 return {"error": "Unknown model."}, 404
             profile = self.profiles[key]
@@ -113,16 +118,18 @@ class InboxService:
                 return {"error": "Wait for the current inbox pass to finish."}, 409
             try:
                 self.jev.save_key(provider, key)
+                self.jev.select(provider)
             except ValueError as error:
                 return {"error": str(error)}, 400
             except OSError:
                 return {"error": "Couldn’t save the key in the local application directory."}, 500
-            model = "jev-" + provider
-            if self.model == model:
-                return self._activate(
-                    model, self.jev.version(provider), lambda: self.jev.classifier(provider, self.bucket_profile),
-                )
-            return self.snapshot(), 200
+            return self._activate_jev(provider)
+
+    def _activate_jev(self, provider):
+        return self._activate(
+            "jev-" + provider, self.jev.version(provider),
+            lambda: self.jev.classifier(provider, self.bucket_profile),
+        )
 
 
 def server_handler(service):
@@ -210,7 +217,7 @@ def main():
     app.add_argument("--port", type=int, default=8765)
     app.add_argument("--mailbox", action="append", default=[],
                      help="Named Gmail data directory. Repeat to show multiple accounts together.")
-    app.add_argument("--model", choices=STOCK, default="omni-600m")
+    app.add_argument("--model", choices=STOCK, help="Start with an optional local classifier.")
     app.add_argument("--profile", type=Path, action="append", default=[],
                      help="Optional local classifier profile. Repeat to load one per model.")
     sorting = app.add_mutually_exclusive_group()
@@ -275,8 +282,15 @@ def main():
             parser.error(f"Cannot load bucket profile: {error}")
     options = {"bucket_profile": bucket_profile}
     profiles = worker = available = None
-    if args.mode != "sample":
-        from .classifier import ModelWorker, checkpoint_path
+    jev = Jev(args.data_dir) if args.mode != "sample" else None
+    model = None
+    provider = jev.preferred_provider() if jev and not (args.model or args.profile) else None
+    legacy_local_sample = args.mode == "sample-model" and not provider and find_spec("dspy_wsp")
+    if jev and (args.model or args.profile or legacy_local_sample):
+        try:
+            from .classifier import ModelWorker, checkpoint_path
+        except ImportError:
+            parser.error("Install the local-model dependencies from requirements.lock (see omni_mail/README.md).")
 
         profiles = STOCK.copy()
         for path in args.profile:
@@ -285,18 +299,26 @@ def main():
             except (ValueError, KeyError, TypeError, OSError) as error:
                 parser.error(f"Cannot load profile: {error}")
             profiles[profile.key] = profile
-        profile = profiles[args.model]
         worker = ModelWorker(bucket_profile)
 
         def available(candidate):
             return (checkpoint_path(candidate) / "model.safetensors").is_file()
 
+        model = args.model or "omni-600m"
+        profile = profiles[model]
         options.update({
             "classifier_version": profile.version,
             "classifier_factory": lambda: worker.for_profile(profile),
         })
     elif args.profile:
         parser.error("--profile requires sample-model or gmail mode.")
+
+    if model is None and provider:
+        model = "jev-" + provider
+        options.update({
+            "classifier_version": jev.version(provider),
+            "classifier_factory": lambda: jev.classifier(provider, bucket_profile),
+        })
 
     if args.mailbox:
         if args.mode != "gmail":
@@ -315,8 +337,7 @@ def main():
     else:
         inbox = Inbox(args.mode, args.data_dir, **options)
         mailboxes = [inbox]
-    jev = Jev(args.data_dir) if profiles else None
-    service = InboxService(inbox, mailboxes, args.model, profiles, worker, available, jev, bucket_profile)
+    service = InboxService(inbox, mailboxes, model, profiles, worker, available, jev, bucket_profile)
     with ThreadingHTTPServer(("127.0.0.1", args.port), server_handler(service)) as server:
         if args.mode != "gmail":
             inbox.refresh()

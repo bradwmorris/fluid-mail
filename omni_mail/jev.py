@@ -42,9 +42,29 @@ class Jev:
         if (not isinstance(key, str) or not 12 <= len(key) <= 512
                 or not key.isascii() or any(char.isspace() or ord(char) < 33 for char in key)):
             raise ValueError("Enter a valid API key.")
+        self._write_setting(f"jev-{provider}.key", key)
+
+    def select(self, provider):
+        self._write_setting("jev-provider", provider)
+
+    def preferred_provider(self):
+        try:
+            preferred = (self.directory / "jev-provider").read_text(encoding="utf-8").strip()
+        except FileNotFoundError:
+            preferred = None
+        if preferred in PROVIDERS and self.key(preferred):
+            return preferred
+        return next((provider for provider in PROVIDERS if self.key(provider)), None)
+
+    def _write_setting(self, name, value):
         with NamedTemporaryFile(mode="w", dir=self.directory, delete=False, encoding="utf-8") as staged:
-            staged.write(key + "\n")
-        Path(staged.name).replace(self.directory / f"jev-{provider}.key")
+            path = Path(staged.name)
+            try:
+                staged.write(value + "\n")
+                staged.close()
+                path.replace(self.directory / name)
+            finally:
+                path.unlink(missing_ok=True)
 
     def version(self, provider):
         state = (provider, PROVIDERS[provider][2], D1_INSTRUCTIONS, BODY_LIMIT, CUTOFF, "jev-mail-v1")

@@ -1,66 +1,50 @@
 # Use the inbox
 
-[Back to the Fluid Mail walkthrough](../README.md)
+[Back to Fluid Mail](../README.md)
 
 ## Sync and process mail
 
 1. Open [Fluid Mail](http://127.0.0.1:8765) and click **Sync mail** to pull
-   up to 50 inbox threads per Gmail account. Open a row in **Inbox** to read
-   the conversation. New mail appears as **Unprocessed** for the selected
-   model until you process it.
-2. Tick a few familiar emails and click **Process selected**. Include
-   messages from several folders and some where you owe a reply or a step.
-3. Check each folder assignment and open **Action** to see messages the
-   model flagged, plus messages filed as Reply or Action. These messages
-   have an amber flag. Once you’ve checked those decisions, click **Process
-   remaining** to run the model on the rest.
+   up to 50 inbox threads per account. Open a row to read the conversation.
+   New mail appears as **Unprocessed** for the selected model.
+2. With [Jev connected](models.md#connect-jev), tick a few familiar emails
+   and click **Process selected**. Include both routine mail and things that
+   need a reply or another step.
+3. Check the category assignments and look in **Action**. Once you’ve
+   reviewed these decisions, click **Process remaining** for the rest.
 
-**Unprocessed** shows what’s waiting for the selected model. Each model and
-folder profile keeps its own decisions. The folders are views within Fluid
-Mail. A message in the **Trash** view stays in Gmail.
+Categories are views within Fluid Mail. A message assigned to Trash stays
+in Gmail.
 
-## Define your own folders
+<a id="define-your-own-folders"></a>
 
-Save a JSON file with two to twelve folders. Give each folder a stable ID, a
-display label, and a short description of what belongs there.
+## Change your categories
 
-```json
-{
-  "buckets": [
-    {
-      "id": "billing",
-      "label": "Billing",
-      "description": "Invoices, receipts, refunds, and other billing mail."
-    },
-    {
-      "id": "everything-else",
-      "label": "Everything else",
-      "description": "Messages that do not belong in Billing."
-    }
-  ]
-}
-```
-
-Add `--bucket-profile path/to/folders.json` to your `serve` command in Gmail
-or sample-model mode. The Action view includes flagged mail across all folders. This
-command tries your profile on fictional mail with stock d1-2B.
+Fluid Mail starts with **Reply, Action, Finance, Keep, News, and Trash**.
+Copy the [six-category template](examples/categories.json) to a private
+location and ask your coding agent to adapt the copy. For example, you could
+replace Finance with **Billing** and describe it as “Invoices, receipts,
+refunds, and other billing mail.” A paid receipt and an unpaid invoice can
+then share that category, while Jev can still flag the unpaid invoice for
+action.
 
 ```sh
-python -m omni_mail serve --mode sample-model --model d1-2b --bucket-profile path/to/folders.json
+mkdir -p "$HOME/.config/fluid-mail"
+cp -n docs/examples/categories.json "$HOME/.config/fluid-mail/categories.json"
 ```
 
-To use the earlier Action / No Action mode, start Fluid Mail with `--binary`.
+Keep 2–12 categories, each with a distinct lowercase `id`, a display
+`label`, and a short `description` of what belongs there. Keep an ID
+stable when renaming a category. Avoid reusing the special `reply` and
+`action` IDs for unrelated categories because the Action view includes
+both.
 
-## Compare stock d1-2B with JEV
-1. Pick three to five borderline emails. Try a payment notice that could be
-   a receipt or a failed charge, a follow-up where it’s unclear who owes
-   the next step, or a reminder that sounds urgent. Decide how you’d label
-   each one before looking at either model’s result.
-2. In **Inbox**, choose **d1-2B** with its original profile, tick those
-   threads, and click **Process selected**. Jot down each label.
-3. [Connect a JEV provider](models.md#use-jev) if you haven’t already. Switch to
-   **JEV**, select the same threads again, and click **Process selected**.
-   Choose email text you’re comfortable sending to your provider.
-4. Compare the folder assignments and action flags against your own
-   labels. Check which model missed a real action or flagged something
-   you’d ignore. Switch between models to revisit their saved decisions.
+Restart Fluid Mail with your edited file:
+
+```sh
+.venv/bin/python -m omni_mail serve --mode gmail \
+  --bucket-profile "$HOME/.config/fluid-mail/categories.json"
+```
+
+When you change a profile, Fluid Mail starts a new set of decisions for it.
+Run **Process selected** on a few messages to check the new definitions.

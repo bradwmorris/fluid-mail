@@ -1,73 +1,33 @@
 # Fluid Mail
 
-Fluid Mail is a read-only Gmail inbox that sorts incoming email into folders
-you define and flags messages that need action. A local Python app serves the
-React and TypeScript interface on your Mac. **Sync mail** saves Gmail threads
-to a local SQLite database. **Process** runs a decision model on the newest
-received inbox message in each selected thread. You can read threads in Fluid
-Mail and reply or manage mail in Gmail.
+Fluid Mail is a read-only Gmail inbox for Mac with built-in **Jev**
+integration through OpenRouter or TypeSafe. Jev puts mail into categories
+you define and flags messages that need a next step. You read and sort
+mail in Fluid Mail and reply or manage mail in Gmail.
 
-The default folders are **Reply**, **Action**, **Finance**, **Keep**, **News**,
-and **Trash**. The **Action** view combines threads that need attention with
-threads filed under Reply or Action. An unpaid bill and a paid receipt can
-share a folder while only the bill appears in Action.
-[Define your own folders](docs/inbox.md#define-your-own-folders).
+## Set up with a coding agent
 
-Use Liquid AI's d1-2B or Omni 600M locally, or connect JEV through OpenRouter
-or TypeSafe. Start with the stock model and check a few decisions yourself.
-The optional lab shows how to use DSPy and WeightSpace to test a small
-weight edit on your own labeled mail and load the resulting profile.
+Clone this repository and give your coding agent this instruction:
 
-## Results on 400 emails
+> Follow the Fluid Mail install and Gmail guides. Build the UI, install the
+> Gmail and Jev dependencies, and start the app. Guide me through Google
+> authorization and entering my Jev provider key in Settings. Then show
+> me how to edit the six-category template and try it on a few emails.
 
-This earlier comparison measured the Action / No Action decision.
+1. [Build and start Fluid Mail](docs/install.md#build-the-app).
+2. [Authorize read-only Gmail access](docs/gmail.md#connect-gmail)
+   and launch in Gmail mode.
+3. [Connect Jev](docs/models.md#connect-jev). Use an OpenRouter or TypeSafe
+   API key. Fluid Mail saves your provider choice locally.
+4. [Try a few emails and edit your categories](docs/inbox.md#change-your-categories).
+   The six starters are Reply, Action, Finance, Keep, News, and Trash.
 
-**JEV scored highest, and WeightSpace improved both local models.** Every
-run used the same 400 emails, frozen shared prompt, and 0.50 cutoff.
+The standard setup needs no local model downloads. **Sync mail** saves
+threads on your Mac. **Process** sends the sender, subject, and message text
+for the chosen emails to the Jev provider you connected.
 
-![Weighted scores for Omni 600M, d1-2B, and JEV. The two striped bars are labeled Weight-Space.](docs/assets/weighted-results.png)
+[Omni Mail research and local-model customization](omni_mail/README.md) ·
+[Contributing](CONTRIBUTING.md) · [License](LICENSE)
 
-| Model | Weighted score | Missed / 47 | False alerts / 353 | Penalty |
-| --- | ---: | ---: | ---: | ---: |
-| Omni 600M, stock | 81.7% | 26 | 30 | 82 |
-| Omni 600M, WeightSpace | 84.1% | 22 | 27 | 71 |
-| d1-2B, stock | 89.3% | 11 | 26 | 48 |
-| d1-2B, WeightSpace (patch 20) | 93.1% | 7 | 17 | 31 |
-| JEV 1.14, stock via OpenRouter | **94.6%** | 2 | 20 | **24** |
-
-JEV caught **45 of 47** actions. Tuned d1-2B raised the fewest false
-alerts. For the weighted score, subtract two points per missed action
-and one per false alert from **447 possible points**. Divide what's left
-by 447. **100%** means every label was correct.
-
-These emails informed prompt development. An independent test would use
-fresh mail. [How we ran the comparison](docs/experiment.md#shared-prompt-comparison)
-
-## From inbox to a tuned profile
-
-1. **[Install Fluid Mail](docs/install.md#build-the-app).** Build the app and
-   set up Python. You can [preview it with fictional mail](docs/install.md#try-the-sample-inbox).
-2. **[Connect Gmail](docs/gmail.md#connect-gmail).** Grant read-only access
-   in Google's consent screen and start the local server.
-3. **[Download stock d1-2B](docs/models.md#set-up-local-inference).** Use
-   it as your starting point for local triage.
-4. **[Sync and process a few emails](docs/inbox.md#sync-and-process-mail).**
-   Click **Sync mail**, select a few familiar threads, and use **Process
-   selected**. Check both missed actions and false alerts.
-5. **[Try JEV](docs/models.md#use-jev) (optional).** Add a provider key in
-   **Settings** and [compare decisions on the same emails](docs/inbox.md#compare-stock-d1-2b-with-jev).
-   Processing with JEV sends the selected message inputs to the provider.
-6. **[Build a labeled dataset](omni-mail-lab/README.md#2-prepare-your-own-examples)
-   (optional).** Review a small batch first, then collect more examples and
-   keep related emails together when splitting the data.
-7. **[Score stock and test the cutoff](omni-mail-lab/README.md#3-understand-what-each-notebook-does).**
-   Review the baseline errors and use ReAnchor to see whether a different
-   cutoff improves validation.
-8. **[Try a WeightSpace edit](omni-mail-lab/README.md#4-enable-the-optional-weightspace-step).**
-   Use Codex to propose a weight edit and decide whether to keep it on
-   validation.
-9. **[Compare and load your profile](omni-mail-lab/README.md#5-load-a-profile-in-fluid-mail).**
-   Freeze and export your chosen profile, score it against stock on your
-   reserved emails, and try the profile in Fluid Mail.
-
-[Contributing and repository layout](CONTRIBUTING.md) · [License](LICENSE)
+<a id="results-on-400-emails"></a>
+[Original Omni Mail results on 400 emails](omni_mail/research/action-only-experiment.md#results-on-400-emails)

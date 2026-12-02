@@ -1,6 +1,6 @@
 # Gmail setup
 
-[Back to the Fluid Mail walkthrough](../README.md)
+[Back to Fluid Mail](../README.md)
 
 ## Connect Gmail
 
@@ -34,7 +34,7 @@ For one Gmail account:
 
 ```sh
 .venv/bin/python -m omni_mail authorize /path/to/your/client_secret.json
-.venv/bin/python -m omni_mail serve --mode gmail --model d1-2b
+.venv/bin/python -m omni_mail serve --mode gmail
 ```
 
 To combine two accounts, authorize each into a separate private directory.
@@ -44,11 +44,11 @@ Choose a different account at each consent screen.
 omni_data="$HOME/Library/Application Support/Omni Mail"
 .venv/bin/python -m omni_mail --data-dir "$omni_data/account-1" authorize /path/to/your/client_secret.json
 .venv/bin/python -m omni_mail --data-dir "$omni_data/account-2" authorize /path/to/your/client_secret.json
-.venv/bin/python -m omni_mail serve --mode gmail --model d1-2b --mailbox account-1 --mailbox account-2
+.venv/bin/python -m omni_mail serve --mode gmail --mailbox account-1 --mailbox account-2
 ```
 
-Leave the server running. When you're ready to see your mail, open the
-[inbox guide](inbox.md#sync-and-process-mail). Each account has its own
-token, mail cache, and decisions. If Google asks you to reconnect, repeat the
+Leave the server running. [Connect a Jev key](models.md#connect-jev) in the
+app, then [sync and process mail](inbox.md#sync-and-process-mail). Each account has
+its own token, mail cache, and decisions. If Google asks you to reconnect, repeat the
 authorize command for that account. External Testing can issue refresh tokens
 that expire after seven days. [Google's token expiration rules](https://developers.google.com/identity/protocols/oauth2#expiration)
